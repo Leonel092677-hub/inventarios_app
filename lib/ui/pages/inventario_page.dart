@@ -179,10 +179,21 @@ class _Resumen extends StatelessWidget {
   Widget build(BuildContext context) {
     final texto = Theme.of(context).textTheme;
 
+    // El valor del inventario crece con el catalogo y en pantallas
+    // estrechas no cabe. Se encoge para seguir en una linea en lugar de
+    // partirse por la mitad, que es como quedaba antes.
     Widget dato(String valor, String etiqueta) => Expanded(
           child: Column(
             children: [
-              Text(valor, style: texto.titleLarge),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  valor,
+                  style: texto.titleLarge,
+                  maxLines: 1,
+                  softWrap: false,
+                ),
+              ),
               Text(etiqueta,
                   style: texto.bodySmall, textAlign: TextAlign.center),
             ],
