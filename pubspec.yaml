@@ -1,5 +1,5 @@
 name: app_inventarios
-description: "A new Flutter project."
+description: "Inventarios: control de productos, categorias y movimientos de bodega."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -40,6 +40,7 @@ dependencies:
   dio: ^5.11.1
 
 dev_dependencies:
+  flutter_launcher_icons: ^0.14.4
   flutter_test:
     sdk: flutter
 
@@ -91,3 +92,12 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+# Genera los iconos de Android e iOS a partir de un unico PNG.
+# Se regeneran con: dart run flutter_launcher_icons
+flutter_launcher_icons:
+  image_path: "assets/icono/icono.png"
+  android: "ic_launcher"
+  adaptive_icon_background: "#00695C"
+  adaptive_icon_foreground: "assets/icono/icono.png"
+  ios: false
