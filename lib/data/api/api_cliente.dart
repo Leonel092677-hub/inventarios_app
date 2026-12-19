@@ -1,0 +1,128 @@
+import 'package:dio/dio.dart';
+
+/// Error que la aplicación entiende: trae el mensaje que escribió la API,
+/// no el texto técnico de Dio. La pantalla lo muestra tal cual.
+class ApiError implements Exception {
+  const ApiError(this.mensaje, {this.codigo});
+
+  final String mensaje;
+  final int? codigo;
+
+  bool get esSesionVencida => codigo == 401;
+
+  @override
+  String toString() => mensaje;
+}
+
+/// Habla con api-inventarios. Guarda el token del login en memoria y lo
+/// pone en cada petición; si la API responde 401, lo borra para que la
+/// aplicación mande al usuario de vuelta al login.
+class ApiCliente {
+  ApiCliente({required String baseUrl, Dio? dio})
+      : _dio = dio ??
+            Dio(
+              BaseOptions(
+                baseUrl: baseUrl,
+                // Render duerme el plan gratuito: la primera petición
+                // después de un rato puede tardar casi un minuto.
+                connectTimeout: const Duration(seconds: 60),
+                receiveTimeout: const Duration(seconds: 60),
+                headers: {'Content-Type': 'application/json'},
+              ),
+            ) {
+    _dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (opciones, siguiente) {
+          final t = _token;
+          if (t != null) opciones.headers['Authorization'] = 'Bearer $t';
+          siguiente.next(opciones);
+        },
+        onError: (error, siguiente) {
+          if (error.response?.statusCode == 401) _token = null;
+          siguiente.next(error);
+        },
+      ),
+    );
+  }
+
+  final Dio _dio;
+  String? _token;
+
+  bool get haySesion => _token != null;
+
+  Future<void> login(String correo, String clave) async {
+    final datos = await _pedir<Map<String, dynamic>>(
+      () => _dio.post<Map<String, dynamic>>(
+        '/auth/login',
+        data: {'email': correo, 'password': clave},
+      ),
+    );
+    _token = datos['accessToken'] as String?;
+    if (_token == null) {
+      throw const ApiError('La API no devolvió un token de acceso.');
+    }
+  }
+
+  void cerrarSesion() => _token = null;
+
+  Future<List<Map<String, dynamic>>> listar(
+    String ruta, {
+    Map<String, dynamic>? consulta,
+  }) async {
+    final cuerpo = await _pedir<Map<String, dynamic>>(
+      () => _dio.get<Map<String, dynamic>>(ruta, queryParameters: consulta),
+    );
+    // Todas las listas de la API vienen como { data, meta }.
+    return (cuerpo['data'] as List<dynamic>? ?? const [])
+        .cast<Map<String, dynamic>>();
+  }
+
+  Future<Map<String, dynamic>> crear(
+    String ruta,
+    Map<String, dynamic> cuerpo,
+  ) =>
+      _pedir<Map<String, dynamic>>(
+        () => _dio.post<Map<String, dynamic>>(ruta, data: cuerpo),
+      );
+
+  Future<Map<String, dynamic>> actualizar(
+    String ruta,
+    Map<String, dynamic> cuerpo,
+  ) =>
+      _pedir<Map<String, dynamic>>(
+        () => _dio.patch<Map<String, dynamic>>(ruta, data: cuerpo),
+      );
+
+  Future<void> eliminar(String ruta) async {
+    await _pedir<dynamic>(() => _dio.delete<dynamic>(ruta));
+  }
+
+  /// Un único sitio donde se traduce un fallo de red o un código HTTP a
+  /// un ApiError con el mensaje de la API.
+  Future<T> _pedir<T>(Future<Response<T>> Function() peticion) async {
+    try {
+      final respuesta = await peticion();
+      return respuesta.data as T;
+    } on DioException catch (e) {
+      final codigo = e.response?.statusCode;
+      final cuerpo = e.response?.data;
+
+      if (cuerpo is Map && cuerpo['message'] != null) {
+        final mensaje = cuerpo['message'];
+        // En un 400 de validación, message es una lista de motivos.
+        throw ApiError(
+          mensaje is List ? mensaje.join('\n') : mensaje.toString(),
+          codigo: codigo,
+        );
+      }
+
+      if (codigo == null) {
+        throw const ApiError(
+          'No se pudo contactar con el servidor. Revisa tu conexión.',
+        );
+      }
+
+      throw ApiError('La API respondió $codigo.', codigo: codigo);
+    }
+  }
+}
