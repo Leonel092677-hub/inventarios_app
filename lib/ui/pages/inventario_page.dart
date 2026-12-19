@@ -5,7 +5,9 @@ import 'package:provider/provider.dart';
 import '../../core/theme/spacing.dart';
 import '../../core/utils/formatters.dart';
 import '../../data/models/enums.dart';
+import '../../estado/categorias_provider.dart';
 import '../../estado/productos_provider.dart';
+import '../../estado/sesion_provider.dart';
 import '../../estado/tema_provider.dart';
 import '../molecules/search_field.dart';
 import '../organisms/estado_view.dart';
@@ -15,21 +17,83 @@ import '../templates/lista_template.dart';
 class InventarioPage extends StatelessWidget {
   const InventarioPage({super.key});
 
+  /// El embudo del diseño: filtra por estado de stock, que es lo que no
+  /// cabe en las fichas de categoría.
+  Future<void> _abrirFiltroEstado(BuildContext context) async {
+    final productos = context.read<ProductosProvider>();
+
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (hoja) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(Spacing.lg),
+              child: Text('Filtrar por estado'),
+            ),
+            ListTile(
+              title: const Text('Todos los estados'),
+              trailing: productos.filtro == null
+                  ? const Icon(Icons.check)
+                  : null,
+              onTap: () {
+                if (productos.filtro != null) {
+                  productos.filtrar(productos.filtro);
+                }
+                Navigator.pop(hoja);
+              },
+            ),
+            for (final estado in EstadoStock.values)
+              ListTile(
+                title: Text(estado.label),
+                trailing: productos.filtro == estado
+                    ? const Icon(Icons.check)
+                    : null,
+                onTap: () {
+                  if (productos.filtro != estado) productos.filtrar(estado);
+                  Navigator.pop(hoja);
+                },
+              ),
+            const SizedBox(height: Spacing.md),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final productos = context.watch<ProductosProvider>();
+    final categorias = context.watch<CategoriasProvider>().todas;
     final compacta = context.select<TemaProvider, bool>(
       (t) => t.listaCompacta,
     );
+    final puedeEditar = context.watch<SesionProvider>().puedeEditarCatalogo;
     final lista = productos.visibles;
 
     return ListaTemplate(
-      titulo: 'Inventario',
-      fab: FloatingActionButton.extended(
-        onPressed: () => context.go('/inventario/nuevo'),
-        icon: const Icon(Icons.add),
-        label: const Text('Agregar'),
-      ),
+      titulo: 'Productos',
+      acciones: [
+        IconButton(
+          tooltip: 'Filtrar por estado',
+          icon: Icon(
+            productos.filtro == null
+                ? Icons.filter_list
+                : Icons.filter_list_off,
+          ),
+          onPressed: () => _abrirFiltroEstado(context),
+        ),
+      ],
+      // El BODEGUERO consulta el inventario, pero no lo modifica.
+      fab: puedeEditar
+          ? FloatingActionButton.extended(
+              heroTag: 'fab-productos',
+              onPressed: () => context.go('/productos/nuevo'),
+              icon: const Icon(Icons.add),
+              label: const Text('Agregar'),
+            )
+          : null,
       hijo: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -37,21 +101,33 @@ class InventarioPage extends StatelessWidget {
           SearchField(
             valor: productos.busqueda,
             onChanged: productos.buscar,
+            sugerencia: 'Buscar por nombre o código',
           ),
           const SizedBox(height: Spacing.md),
           _Resumen(productos: productos),
           const SizedBox(height: Spacing.md),
+          // Fichas de categoría, como en el diseño: «Todos» y una por
+          // cada categoría que exista.
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
-                for (final estado in EstadoStock.values)
+                Padding(
+                  padding: const EdgeInsets.only(right: Spacing.sm),
+                  child: FilterChip(
+                    label: const Text('Todos'),
+                    selected: productos.filtroCategoria == null,
+                    onSelected: (_) => productos.filtrarCategoria(null),
+                  ),
+                ),
+                for (final c in categorias)
                   Padding(
                     padding: const EdgeInsets.only(right: Spacing.sm),
                     child: FilterChip(
-                      label: Text(estado.label),
-                      selected: productos.filtro == estado,
-                      onSelected: (_) => productos.filtrar(estado),
+                      label: Text(c.nombre),
+                      selected: productos.filtroCategoria == c.id,
+                      onSelected: (marcada) => productos
+                          .filtrarCategoria(marcada ? c.id : null),
                     ),
                   ),
               ],
@@ -61,10 +137,19 @@ class InventarioPage extends StatelessWidget {
           Expanded(
             child: switch ((productos.cargando, productos.error, lista.isEmpty)) {
               (true, _, _) => const Center(child: CircularProgressIndicator()),
-              (_, final String e, _) => EstadoView.error(detalle: e),
-              (_, _, true) => EstadoView.vacio(
+              (_, final String e, _) => EstadoView.error(
+                  titulo: 'No pudimos cargar los datos',
+                  detalle: 'Revisa tu conexión o espera un minuto: el '
+                      'servidor puede estar despertando.\n$e',
+                ),
+              // Vacío por un filtro no es lo mismo que vacío de verdad.
+              (_, _, true) when productos.hayFiltros => EstadoView.vacio(
                   titulo: 'Sin resultados',
                   detalle: 'Prueba con otro texto o quita el filtro.',
+                ),
+              (_, _, true) => EstadoView.vacio(
+                  titulo: 'Aún no hay productos',
+                  detalle: 'Cuando registres el primero, aparecerá aquí.',
                 ),
               _ => ListView.separated(
                   padding: const EdgeInsets.only(bottom: Spacing.xxxl * 2),
@@ -74,7 +159,7 @@ class InventarioPage extends StatelessWidget {
                   itemBuilder: (_, i) => ProductoCard(
                     producto: lista[i],
                     compacta: compacta,
-                    onTap: () => context.go('/inventario/${lista[i].id}'),
+                    onTap: () => context.go('/productos/${lista[i].id}'),
                   ),
                 ),
             },

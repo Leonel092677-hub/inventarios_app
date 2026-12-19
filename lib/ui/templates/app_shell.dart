@@ -11,9 +11,9 @@ class AppShell extends StatelessWidget {
   final StatefulNavigationShell navegador;
 
   static const _destinos = [
-    (icono: Icons.inventory_2_outlined, activo: Icons.inventory_2, label: 'Inventario'),
+    (icono: Icons.inventory_2_outlined, activo: Icons.inventory_2, label: 'Productos'),
+    (icono: Icons.sell_outlined, activo: Icons.sell, label: 'Categorías'),
     (icono: Icons.swap_vert_outlined, activo: Icons.swap_vert, label: 'Movimientos'),
-    (icono: Icons.insights_outlined, activo: Icons.insights, label: 'Resumen'),
     (icono: Icons.person_outline, activo: Icons.person, label: 'Perfil'),
   ];
 

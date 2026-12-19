@@ -11,6 +11,7 @@ class Producto {
     required this.categoriaNombre,
     required this.unidad,
     required this.costo,
+    this.descripcion,
     this.stock = 0,
     this.minimo = 0,
     this.ubicacion,
@@ -23,6 +24,10 @@ class Producto {
   final String categoriaNombre;
   final String unidad;
   final double costo;
+
+  /// El diseño la pide en el formulario y la muestra en el detalle.
+  final String? descripcion;
+
   final int stock;
   final int minimo;
   final String? ubicacion;
@@ -38,6 +43,7 @@ class Producto {
         categoriaNombre: categoriaNombre,
         unidad: unidad,
         costo: costo,
+        descripcion: descripcion,
         stock: stock ?? this.stock,
         minimo: minimo,
         ubicacion: ubicacion,

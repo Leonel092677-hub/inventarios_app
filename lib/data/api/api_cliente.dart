@@ -1,5 +1,7 @@
 import 'package:dio/dio.dart';
 
+import '../models/usuario.dart';
+
 /// Error que la aplicación entiende: trae el mensaje que escribió la API,
 /// no el texto técnico de Dio. La pantalla lo muestra tal cual.
 class ApiError implements Exception {
@@ -10,13 +12,22 @@ class ApiError implements Exception {
 
   bool get esSesionVencida => codigo == 401;
 
+  /// 409: la API rechazó la operación por una regla de negocio (stock
+  /// insuficiente, categoría con productos, código repetido). El diseño
+  /// del examen pide que estos se vean como un mensaje claro.
+  bool get esConflicto => codigo == 409;
+
+  /// 403: el rol no alcanza. No debería ocurrir si la interfaz oculta
+  /// bien los botones, pero si ocurre conviene decirlo sin tecnicismos.
+  bool get esSinPermiso => codigo == 403;
+
   @override
   String toString() => mensaje;
 }
 
-/// Habla con api-inventarios. Guarda el token del login en memoria y lo
-/// pone en cada petición; si la API responde 401, lo borra para que la
-/// aplicación mande al usuario de vuelta al login.
+/// Habla con api-inventarios (NestJS + Prisma). Guarda el token del login
+/// en memoria y lo pone en cada petición; si la API responde 401, lo borra
+/// para que la aplicación mande al usuario de vuelta al login.
 class ApiCliente {
   ApiCliente({required String baseUrl, Dio? dio})
       : _dio = dio ??
@@ -38,7 +49,10 @@ class ApiCliente {
           siguiente.next(opciones);
         },
         onError: (error, siguiente) {
-          if (error.response?.statusCode == 401) _token = null;
+          if (error.response?.statusCode == 401) {
+            _token = null;
+            _usuario = null;
+          }
           siguiente.next(error);
         },
       ),
@@ -47,8 +61,14 @@ class ApiCliente {
 
   final Dio _dio;
   String? _token;
+  Usuario? _usuario;
 
   bool get haySesion => _token != null;
+
+  /// Quién tiene la sesión abierta. La aplicación lo usa para decidir qué
+  /// botones muestra; la API vuelve a comprobar el rol en cada petición,
+  /// así que ocultar un botón es comodidad, no seguridad.
+  Usuario? get usuario => _usuario;
 
   Future<void> login(String correo, String clave) async {
     final datos = await _pedir<Map<String, dynamic>>(
@@ -61,9 +81,26 @@ class ApiCliente {
     if (_token == null) {
       throw const ApiError('La API no devolvió un token de acceso.');
     }
+
+    final u = datos['usuario'];
+    if (u is Map<String, dynamic>) _usuario = Usuario.desdeApi(u);
   }
 
-  void cerrarSesion() => _token = null;
+  /// Alta de usuario. La API ignora cualquier rol que se le mande: toda
+  /// cuenta nueva nace como BODEGUERO.
+  Future<void> registro(String nombre, String correo, String clave) async {
+    await _pedir<Map<String, dynamic>>(
+      () => _dio.post<Map<String, dynamic>>(
+        '/auth/registro',
+        data: {'nombre': nombre, 'email': correo, 'password': clave},
+      ),
+    );
+  }
+
+  void cerrarSesion() {
+    _token = null;
+    _usuario = null;
+  }
 
   Future<List<Map<String, dynamic>>> listar(
     String ruta, {
