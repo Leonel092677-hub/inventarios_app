@@ -19,6 +19,7 @@ class _LoginPageState extends State<LoginPage>
   final _form = GlobalKey<FormState>();
   final _correo = TextEditingController();
   final _clave = TextEditingController();
+  var _oculta = true;
   late final AnimationController _animacion = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 450),
@@ -42,7 +43,7 @@ class _LoginPageState extends State<LoginPage>
 
     // El widget pudo desmontarse mientras la API respondía.
     if (!mounted || !entro) return;
-    context.go('/inventario');
+    context.go('/productos');
   }
 
   @override
@@ -79,17 +80,17 @@ class _LoginPageState extends State<LoginPage>
                         Icon(Icons.warehouse_outlined,
                             size: 56, color: esquema.primary),
                         const SizedBox(height: Spacing.lg),
-                        Text('Inventario de bodega',
+                        Text('Inventarios',
                             textAlign: TextAlign.center,
                             style: texto.headlineSmall),
                         const SizedBox(height: Spacing.xs),
-                        Text('Control de existencias y movimientos',
+                        Text('Inicia sesión para continuar',
                             textAlign: TextAlign.center,
                             style: texto.bodySmall),
                         const SizedBox(height: Spacing.xxl),
                         AppTextField(
                           controlador: _correo,
-                          etiqueta: 'Correo institucional',
+                          etiqueta: 'Correo',
                           teclado: TextInputType.emailAddress,
                           prefijo: const Icon(Icons.alternate_email),
                           validator: (v) {
@@ -104,12 +105,23 @@ class _LoginPageState extends State<LoginPage>
                         const SizedBox(height: Spacing.lg),
                         TextFormField(
                           controller: _clave,
-                          obscureText: true,
+                          obscureText: _oculta,
                           autovalidateMode:
                               AutovalidateMode.onUserInteraction,
-                          decoration: const InputDecoration(
+                          decoration: InputDecoration(
                             labelText: 'Contraseña',
-                            prefixIcon: Icon(Icons.lock_outline),
+                            prefixIcon: const Icon(Icons.lock_outline),
+                            // El diseño pone el ojo para mostrarla.
+                            suffixIcon: IconButton(
+                              tooltip: _oculta ? 'Mostrar' : 'Ocultar',
+                              icon: Icon(
+                                _oculta
+                                    ? Icons.visibility_outlined
+                                    : Icons.visibility_off_outlined,
+                              ),
+                              onPressed: () =>
+                                  setState(() => _oculta = !_oculta),
+                            ),
                           ),
                           validator: (v) => (v ?? '').length < 6
                               ? 'Mínimo 6 caracteres'
@@ -133,9 +145,19 @@ class _LoginPageState extends State<LoginPage>
                                 const SizedBox(height: Spacing.lg),
                               ],
                               AppButton(
-                                texto: 'Ingresar',
+                                texto: 'Iniciar sesión',
                                 cargando: sesion.cargando,
                                 onPressed: _entrar,
+                              ),
+                              const SizedBox(height: Spacing.md),
+                              TextButton(
+                                onPressed: sesion.cargando
+                                    ? null
+                                    : () {
+                                        sesion.limpiarError();
+                                        context.push('/login/registro');
+                                      },
+                                child: const Text('Crear cuenta'),
                               ),
                             ],
                           ),

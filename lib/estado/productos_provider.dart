@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/utils/texto.dart';
+import '../data/api/api_cliente.dart';
 import '../data/models/enums.dart';
 import '../data/models/producto.dart';
 import '../data/repositorios/inventario_repository.dart';
@@ -33,23 +34,32 @@ class ProductosProvider extends ChangeNotifier {
   String? _error;
   String _busqueda = '';
   EstadoStock? _filtro;
+  String? _filtroCategoria;
 
   bool get cargando => _cargando;
   String? get error => _error;
   String get busqueda => _busqueda;
   EstadoStock? get filtro => _filtro;
+
+  /// El diseno filtra la lista con fichas de categoria: null es «Todos».
+  String? get filtroCategoria => _filtroCategoria;
+
+  bool get hayFiltros =>
+      _busqueda.trim().isNotEmpty || _filtro != null || _filtroCategoria != null;
   List<Producto> get todos => _lista;
 
   /// Lista ya filtrada. La comparación ignora tildes.
   List<Producto> get visibles {
     final q = _busqueda.trim();
     return _lista.where((p) {
+      final deLaCategoria =
+          _filtroCategoria == null || p.categoriaId == _filtroCategoria;
       final porEstado = _filtro == null || p.estado == _filtro;
       final porTexto = q.isEmpty ||
           contiene(p.nombre, q) ||
           contiene(p.codigo, q) ||
           contiene(p.ubicacion ?? '', q);
-      return porEstado && porTexto;
+      return porEstado && deLaCategoria && porTexto;
     }).toList();
   }
 
@@ -91,10 +101,26 @@ class ProductosProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// null vuelve a «Todos».
+  void filtrarCategoria(String? categoriaId) {
+    _filtroCategoria = categoriaId;
+    notifyListeners();
+  }
+
+  void limpiarFiltros() {
+    _busqueda = '';
+    _filtro = null;
+    _filtroCategoria = null;
+    notifyListeners();
+  }
+
   Future<String?> guardar(Producto producto) async {
     try {
       await _repo.guardarProducto(producto);
       return null;
+    } on ApiError catch (e) {
+      // El mensaje del 409 de la API es el que debe leer el usuario.
+      return e.mensaje;
     } on StateError catch (e) {
       return e.message;
     } catch (_) {
@@ -106,6 +132,9 @@ class ProductosProvider extends ChangeNotifier {
     try {
       await _repo.eliminarProducto(id);
       return null;
+    } on ApiError catch (e) {
+      // El mensaje del 409 de la API es el que debe leer el usuario.
+      return e.mensaje;
     } on StateError catch (e) {
       return e.message;
     } catch (_) {

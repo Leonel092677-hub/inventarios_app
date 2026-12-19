@@ -11,6 +11,13 @@ abstract interface class InventarioRepository {
   Stream<List<Movimiento>> movimientos();
   Stream<List<Movimiento>> movimientosDe(String productoId);
 
+  /// Crea si el id viene vacío; si no, actualiza.
+  Future<void> guardarCategoria(Categoria categoria);
+
+  /// Falla si la categoría todavía tiene productos: esa regla la hace
+  /// cumplir la base de datos, no la aplicación.
+  Future<void> eliminarCategoria(String id);
+
   Future<void> guardarProducto(Producto producto);
   Future<void> eliminarProducto(String id);
 

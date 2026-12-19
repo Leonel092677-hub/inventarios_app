@@ -6,10 +6,22 @@ import '../models/producto.dart';
 /// Datos de demostración del prototipo. En la versión final los
 /// reemplaza Cloud Firestore, con el mismo repositorio por delante.
 const categoriasDemo = <Categoria>[
-  Categoria(id: 'cat-1', nombre: 'Herramientas'),
-  Categoria(id: 'cat-2', nombre: 'Repuestos'),
-  Categoria(id: 'cat-3', nombre: 'Lubricantes'),
-  Categoria(id: 'cat-4', nombre: 'Seguridad'),
+  Categoria(
+      id: 'cat-1',
+      nombre: 'Herramientas',
+      descripcion: 'Manuales y eléctricas'),
+  Categoria(
+      id: 'cat-2',
+      nombre: 'Repuestos',
+      descripcion: 'Piezas de recambio'),
+  Categoria(
+      id: 'cat-3',
+      nombre: 'Lubricantes',
+      descripcion: 'Aceites y grasas'),
+  Categoria(
+      id: 'cat-4',
+      nombre: 'Seguridad',
+      descripcion: 'Equipo de protección personal'),
 ];
 
 const productosDemo = <Producto>[

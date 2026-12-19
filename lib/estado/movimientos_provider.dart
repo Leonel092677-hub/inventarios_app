@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../data/api/api_cliente.dart';
 import '../data/models/enums.dart';
 import '../data/models/movimiento.dart';
 import '../data/repositorios/inventario_repository.dart';
@@ -78,6 +79,9 @@ class MovimientosProvider extends ChangeNotifier {
     try {
       await accion();
       return null;
+    } on ApiError catch (e) {
+      // El mensaje del 409 de la API es el que debe leer el usuario.
+      return e.mensaje;
     } on StateError catch (e) {
       return e.message;
     } catch (_) {

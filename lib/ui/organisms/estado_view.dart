@@ -23,11 +23,12 @@ class EstadoView extends StatelessWidget {
 
   factory EstadoView.error({
     required String detalle,
+    String titulo = 'Algo salió mal',
     VoidCallback? reintentar,
   }) =>
       EstadoView(
         icono: Icons.error_outline,
-        titulo: 'Algo salió mal',
+        titulo: titulo,
         detalle: detalle,
         accion: reintentar,
         textoAccion: 'Reintentar',

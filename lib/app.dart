@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'data/repositorios/inventario_repository.dart';
+import 'estado/categorias_provider.dart';
 import 'estado/movimientos_provider.dart';
 import 'estado/productos_provider.dart';
 import 'estado/sesion_provider.dart';
@@ -29,6 +30,11 @@ class _AppState extends State<App> {
         ChangeNotifierProvider(create: (_) => TemaProvider()),
         ChangeNotifierProvider<SesionProvider>.value(value: widget.sesion),
         Provider<InventarioRepository>.value(value: widget.repositorio),
+        ChangeNotifierProxyProvider<InventarioRepository, CategoriasProvider>(
+          create: (ctx) =>
+              CategoriasProvider(ctx.read<InventarioRepository>()),
+          update: (_, repo, anterior) => anterior ?? CategoriasProvider(repo),
+        ),
         ChangeNotifierProxyProvider<InventarioRepository, ProductosProvider>(
           create: (ctx) =>
               ProductosProvider(ctx.read<InventarioRepository>()),

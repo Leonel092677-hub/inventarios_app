@@ -11,27 +11,35 @@ import 'inventario_repository.dart';
 /// transaccional que la versión de Firestore, para poder probarla sin red.
 class RepositorioMemoria implements InventarioRepository {
   RepositorioMemoria() {
+    _categorias = [...categoriasDemo];
     _productos = [...productosDemo];
     _movimientos = [...movimientosDemo];
     _emitir();
   }
 
+  late List<Categoria> _categorias;
   late List<Producto> _productos;
   late List<Movimiento> _movimientos;
   var _secuencia = 100;
 
+  final _ctrlCategorias =
+      StreamController<List<Categoria>>.broadcast();
   final _ctrlProductos =
       StreamController<List<Producto>>.broadcast();
   final _ctrlMovimientos =
       StreamController<List<Movimiento>>.broadcast();
 
   void _emitir() {
+    _ctrlCategorias.add(List.unmodifiable(_categorias));
     _ctrlProductos.add(List.unmodifiable(_productos));
     _ctrlMovimientos.add(List.unmodifiable(_movimientos));
   }
 
   @override
-  Stream<List<Categoria>> categorias() => Stream.value(categoriasDemo);
+  Stream<List<Categoria>> categorias() async* {
+    yield List.unmodifiable(_categorias);
+    yield* _ctrlCategorias.stream;
+  }
 
   @override
   Stream<List<Producto>> productos() async* {
@@ -51,6 +59,30 @@ class RepositorioMemoria implements InventarioRepository {
         (lista) => lista.where((m) => m.productoId == productoId).toList()
           ..sort((a, b) => b.fecha.compareTo(a.fecha)),
       );
+
+  @override
+  Future<void> guardarCategoria(Categoria categoria) async {
+    final i = _categorias.indexWhere((c) => c.id == categoria.id);
+    if (i >= 0) {
+      _categorias[i] = categoria;
+    } else {
+      _categorias.add(
+        Categoria(id: '${_secuencia++}', nombre: categoria.nombre),
+      );
+    }
+    _emitir();
+  }
+
+  @override
+  Future<void> eliminarCategoria(String id) async {
+    // Misma regla que hace cumplir la base en la versión real: una
+    // categoría con productos no se borra.
+    if (_productos.any((p) => p.categoriaId == id)) {
+      throw StateError('No se puede eliminar: tiene productos');
+    }
+    _categorias.removeWhere((c) => c.id == id);
+    _emitir();
+  }
 
   @override
   Future<void> guardarProducto(Producto producto) async {

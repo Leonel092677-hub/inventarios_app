@@ -12,6 +12,7 @@ import '../../estado/productos_provider.dart';
 import '../atoms/app_button.dart';
 import '../atoms/app_text_field.dart';
 import '../molecules/app_snack_bar.dart';
+import '../molecules/dialogo_confirmar.dart';
 import '../molecules/buscador_productos.dart';
 
 class MovimientoFormPage extends StatefulWidget {
@@ -45,13 +46,32 @@ class _MovimientoFormPageState extends State<MovimientoFormPage> {
     }
     if (!(_form.currentState?.validate() ?? false)) return;
 
+    final cantidad = int.parse(_cantidad.text.trim());
+    final esEntrada = _tipo == TipoMovimiento.entrada;
+
+    // El diseño confirma el movimiento antes de mandarlo, y recuerda que
+    // no hay vuelta atrás.
+    final seguro = await confirmar(
+      context,
+      titulo: esEntrada ? '¿Registrar la entrada?' : '¿Registrar la salida?',
+      detalle: esEntrada
+          ? 'Se sumarán $cantidad ${_producto!.unidad} a '
+              '«${_producto!.nombre}». Los movimientos no se pueden editar '
+              'ni eliminar.'
+          : 'Se restarán $cantidad ${_producto!.unidad} de '
+              '«${_producto!.nombre}». Los movimientos no se pueden editar '
+              'ni eliminar.',
+      aceptar: 'Registrar',
+    );
+    if (!seguro || !mounted) return;
+
     final provider = context.read<MovimientosProvider>();
     final error = await provider.registrar(Movimiento(
       id: '',
       productoId: _producto!.id,
       productoNombre: _producto!.nombre,
       tipo: _tipo,
-      cantidad: int.parse(_cantidad.text.trim()),
+      cantidad: cantidad,
       fecha: _fecha,
       motivo: _motivo.text.trim(),
       responsable: _responsable.text.trim(),
@@ -131,7 +151,7 @@ class _MovimientoFormPageState extends State<MovimientoFormPage> {
                       if (_tipo == TipoMovimiento.salida &&
                           _producto != null &&
                           n > _producto!.stock) {
-                        return 'Solo hay ${_producto!.stock} disponibles';
+                        return 'Stock insuficiente. Disponible: ${_producto!.stock}.';
                       }
                       return null;
                     },
@@ -156,12 +176,9 @@ class _MovimientoFormPageState extends State<MovimientoFormPage> {
                   const SizedBox(height: Spacing.sm),
                   AppTextField(
                     controlador: _motivo,
-                    etiqueta: 'Motivo',
+                    etiqueta: 'Motivo (opcional)',
                     capitalizacion: TextCapitalization.sentences,
                     lineas: 2,
-                    validator: (v) => (v ?? '').trim().length < 5
-                        ? 'Describe el motivo (mínimo 5 caracteres)'
-                        : null,
                   ),
                   const SizedBox(height: Spacing.lg),
                   AppTextField(
@@ -171,7 +188,7 @@ class _MovimientoFormPageState extends State<MovimientoFormPage> {
                   ),
                   const SizedBox(height: Spacing.xl),
                   AppButton(
-                    texto: 'Registrar movimiento',
+                    texto: 'Registrar',
                     cargando: enviando,
                     onPressed: enviando ? null : _registrar,
                   ),
