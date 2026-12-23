@@ -1,4 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- La plantilla de Flutter declara este permiso solo en los manifiestos
+         de depuracion y de perfil, asi que "flutter run" funciona y el APK de
+         release se queda sin red. La aplicacion vive de la API, de modo que
+         aqui es obligatorio. Es el unico permiso que pide. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+
     <application
         android:label="Inventarios"
         android:name="${applicationName}"
