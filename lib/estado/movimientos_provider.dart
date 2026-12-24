@@ -33,16 +33,26 @@ class MovimientosProvider extends ChangeNotifier {
   bool _enviando = false;
   String? _error;
   TipoMovimiento? _filtro;
+  String? _filtroProducto;
 
   bool get cargando => _cargando;
   bool get enviando => _enviando;
   String? get error => _error;
   TipoMovimiento? get filtro => _filtro;
 
+  /// El historial se filtra por tipo y por producto, los dos a la
+  /// vez si hace falta. null es «todos».
+  String? get filtroProducto => _filtroProducto;
+
+  bool get hayFiltros => _filtro != null || _filtroProducto != null;
+
   List<Movimiento> get visibles {
-    final lista = _filtro == null
-        ? [..._lista]
-        : _lista.where((m) => m.tipo == _filtro).toList();
+    final lista = _lista.where((m) {
+      final porTipo = _filtro == null || m.tipo == _filtro;
+      final porProducto =
+          _filtroProducto == null || m.productoId == _filtroProducto;
+      return porTipo && porProducto;
+    }).toList();
     lista.sort((a, b) => b.fecha.compareTo(a.fecha));
     return lista;
   }
@@ -64,8 +74,36 @@ class MovimientosProvider extends ChangeNotifier {
           t.label: _lista.where((m) => m.tipo == t).length,
       };
 
+  /// La vuelve a pedir el boton Reintentar del estado de error.
+  Future<void> recargar() async {
+    _cargando = true;
+    _error = null;
+    notifyListeners();
+    try {
+      await _repo.recargar();
+    } catch (_) {
+      _error = 'No pudimos cargar los movimientos.';
+    } finally {
+      _cargando = false;
+      notifyListeners();
+    }
+  }
+
   void filtrar(TipoMovimiento? tipo) {
     _filtro = _filtro == tipo ? null : tipo;
+    notifyListeners();
+  }
+
+  /// Viene de un desplegable, no de una ficha: el valor se pone tal
+  /// cual, sin alternar.
+  void verProducto(String? productoId) {
+    _filtroProducto = productoId;
+    notifyListeners();
+  }
+
+  void limpiarFiltros() {
+    _filtro = null;
+    _filtroProducto = null;
     notifyListeners();
   }
 

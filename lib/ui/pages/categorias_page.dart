@@ -8,6 +8,7 @@ import '../../estado/productos_provider.dart';
 import '../../estado/sesion_provider.dart';
 import '../molecules/app_snack_bar.dart';
 import '../molecules/dialogo_confirmar.dart';
+import '../molecules/esqueleto_carga.dart';
 import '../organisms/estado_view.dart';
 import '../templates/lista_template.dart';
 
@@ -63,8 +64,11 @@ class CategoriasPage extends StatelessWidget {
           : null,
       hijo: switch (categorias) {
         CategoriasProvider(cargando: true) =>
-          const Center(child: CircularProgressIndicator()),
-        CategoriasProvider(error: final e?) => EstadoView.error(detalle: e),
+          const EsqueletoLista(filas: 5, alto: 76, conAvatar: true),
+        CategoriasProvider(error: final e?) => EstadoView.error(
+            detalle: e,
+            reintentar: categorias.recargar,
+          ),
         _ when lista.isEmpty => EstadoView.vacio(
             titulo: 'Aún no hay categorías',
             detalle: 'Cuando crees la primera, aparecerá aquí.',

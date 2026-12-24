@@ -83,6 +83,21 @@ class CategoriasProvider extends ChangeNotifier {
     }
   }
 
+  /// La vuelve a pedir el boton Reintentar del estado de error.
+  Future<void> recargar() async {
+    _cargando = true;
+    _error = null;
+    notifyListeners();
+    try {
+      await _repo.recargar();
+    } catch (_) {
+      _error = 'No pudimos cargar las categorías.';
+    } finally {
+      _cargando = false;
+      notifyListeners();
+    }
+  }
+
   @override
   void dispose() {
     _sub?.cancel();
