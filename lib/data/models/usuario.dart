@@ -38,6 +38,15 @@ class Usuario {
   /// El BODEGUERO consulta todo y registra movimientos.
   bool get puedeEditarCatalogo => rol == RolUsuario.admin;
 
+  /// Lo que se guarda en el almacén seguro. Mismo formato que manda la
+  /// API, para que desdeApi sirva para leerlo de vuelta.
+  Map<String, dynamic> aJson() => {
+        'id': id,
+        'nombre': nombre,
+        'email': email,
+        'rol': rol.api,
+      };
+
   factory Usuario.desdeApi(Map<String, dynamic> m) => Usuario(
         id: '${m['id']}',
         nombre: m['nombre'] as String? ?? '',

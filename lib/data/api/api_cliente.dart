@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 
 import '../models/usuario.dart';
+import 'almacen_sesion.dart';
 
 /// Error que la aplicación entiende: trae el mensaje que escribió la API,
 /// no el texto técnico de Dio. La pantalla lo muestra tal cual.
@@ -26,10 +29,13 @@ class ApiError implements Exception {
 }
 
 /// Habla con api-inventarios (NestJS + Prisma). Guarda el token del login
-/// en memoria y lo pone en cada petición; si la API responde 401, lo borra
-/// para que la aplicación mande al usuario de vuelta al login.
+/// en el almacén cifrado del sistema y lo pone en cada petición; si la API
+/// responde 401 lo borra, y la sesión se restaura sola al volver a abrir.
 class ApiCliente {
-  ApiCliente({required String baseUrl, Dio? dio})
+  ApiCliente({required String baseUrl, Dio? dio, AlmacenSesion? almacen})
+      : this._(baseUrl, dio, almacen);
+
+  ApiCliente._(String baseUrl, Dio? dio, this._almacen)
       : _dio = dio ??
             Dio(
               BaseOptions(
@@ -52,6 +58,9 @@ class ApiCliente {
           if (error.response?.statusCode == 401) {
             _token = null;
             _usuario = null;
+            unawaited(_almacen?.borrar() ?? Future<void>.value());
+            // Avisa a la aplicacion para que el router mande al login.
+            onSesionVencida?.call();
           }
           siguiente.next(error);
         },
@@ -60,8 +69,13 @@ class ApiCliente {
   }
 
   final Dio _dio;
+  final AlmacenSesion? _almacen;
   String? _token;
   Usuario? _usuario;
+
+  /// Lo llama el cliente cuando la API responde 401 y el token se tira.
+  /// SesionProvider se engancha aqui para avisar al router.
+  void Function()? onSesionVencida;
 
   bool get haySesion => _token != null;
 
@@ -84,6 +98,21 @@ class ApiCliente {
 
     final u = datos['usuario'];
     if (u is Map<String, dynamic>) _usuario = Usuario.desdeApi(u);
+
+    // El token va al almacen cifrado: asi la sesion sigue abierta la
+    // proxima vez que se abra la aplicacion.
+    await _almacen?.guardar(_token!, _usuario);
+  }
+
+  /// Vuelve a levantar la sesion que quedo guardada. Devuelve false si no
+  /// habia ninguna. No pregunta a la API: si el token ya vencio, la
+  /// primera peticion devolvera 401 y entonces se borra.
+  Future<bool> restaurar() async {
+    final guardada = await _almacen?.leer();
+    if (guardada == null) return false;
+    _token = guardada.token;
+    _usuario = guardada.usuario;
+    return true;
   }
 
   /// Alta de usuario. La API ignora cualquier rol que se le mande: toda
@@ -97,9 +126,10 @@ class ApiCliente {
     );
   }
 
-  void cerrarSesion() {
+  Future<void> cerrarSesion() async {
     _token = null;
     _usuario = null;
+    await _almacen?.borrar();
   }
 
   Future<List<Map<String, dynamic>>> listar(

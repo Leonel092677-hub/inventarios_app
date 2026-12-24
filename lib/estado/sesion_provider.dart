@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data/api/api_cliente.dart';
@@ -13,18 +15,32 @@ class SesionProvider extends ChangeNotifier {
   SesionProvider({ApiCliente? api, RepositorioApi? repositorio})
       : this._(api, repositorio);
 
-  SesionProvider._(this._api, this._repositorio);
+  SesionProvider._(this._api, this._repositorio) {
+    // Si la API tira el token por un 401, el router tiene que enterarse
+    // para mandar al login sin esperar a que el usuario toque algo.
+    _api?.onSesionVencida = () {
+      _entroDemo = false;
+      notifyListeners();
+    };
+  }
 
   final ApiCliente? _api;
   final RepositorioApi? _repositorio;
 
   bool _cargando = false;
+  bool _restaurando = false;
+  bool _entroDemo = false;
   String? _error;
 
   bool get disponible => _api != null;
   bool get cargando => _cargando;
+  bool get restaurando => _restaurando;
   String? get error => _error;
-  bool get iniciada => _api?.haySesion ?? true;
+
+  /// Con API hay sesion si hay token. Sin API, el modo demostracion la
+  /// abre solo despues de pasar por el login, para que esa pantalla se
+  /// siga viendo en el prototipo.
+  bool get iniciada => disponible ? (_api?.haySesion ?? false) : _entroDemo;
 
   /// Sin API no hay usuario real. El prototipo corre como ADMIN para que
   /// se puedan ver y probar todas las pantallas sin servidor.
@@ -45,7 +61,7 @@ class SesionProvider extends ChangeNotifier {
   /// es el que escribió la API.
   Future<bool> entrar(String correo, String clave) async {
     final api = _api;
-    if (api == null) return true;
+    if (api == null) return _entrarEnDemostracion();
 
     return _intentar(() async {
       await api.login(correo, clave);
@@ -58,13 +74,52 @@ class SesionProvider extends ChangeNotifier {
   /// rol: toda cuenta nueva es BODEGUERO.
   Future<bool> registrarse(String nombre, String correo, String clave) async {
     final api = _api;
-    if (api == null) return true;
+    if (api == null) return _entrarEnDemostracion();
 
     return _intentar(() async {
       await api.registro(nombre, correo, clave);
       await api.login(correo, clave);
       await _repositorio?.cargar();
     });
+  }
+
+  bool _entrarEnDemostracion() {
+    _entroDemo = true;
+    _error = null;
+    notifyListeners();
+    return true;
+  }
+
+  /// Se llama una vez al arrancar. Si quedo un token guardado del uso
+  /// anterior, la sesion sigue abierta y no hay que volver a escribir la
+  /// clave. No se le pregunta a la API si el token sirve: si ya vencio,
+  /// la primera peticion devuelve 401 y el cliente lo borra solo.
+  Future<void> restaurar() async {
+    final api = _api;
+    if (api == null) return;
+
+    _restaurando = true;
+    notifyListeners();
+    try {
+      if (await api.restaurar()) {
+        // La carga va por detras: la aplicacion abre al instante y cada
+        // lista muestra su esqueleto mientras llegan los datos.
+        unawaited(_cargarSinRuido());
+      }
+    } on ApiError {
+      // Token vencido o servidor caido: se arranca en el login.
+    } finally {
+      _restaurando = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _cargarSinRuido() async {
+    try {
+      await _repositorio?.cargar();
+    } on Object {
+      // Cada lista muestra su propio error; aqui no hay nada que decir.
+    }
   }
 
   Future<bool> _intentar(Future<void> Function() accion) async {
@@ -91,7 +146,8 @@ class SesionProvider extends ChangeNotifier {
   }
 
   void salir() {
-    _api?.cerrarSesion();
+    unawaited(_api?.cerrarSesion() ?? Future<void>.value());
+    _entroDemo = false;
     _error = null;
     notifyListeners();
   }
