@@ -112,7 +112,7 @@ lib/
   data/repositorios/  la interfaz y sus dos implementaciones
   estado/             los providers
   ui/                 atoms · molecules · organisms · templates · pages
-test/                 50 pruebas
+test/                 57 pruebas
 ```
 
 ### Una interfaz, dos implementaciones
@@ -150,11 +150,35 @@ Una sola plantilla (`AppShell`) resuelve los tres anchos de Material 3 con
 Ningún widget escribe un color ni una medida sueltos: todo sale del tema. Por
 eso el modo oscuro funciona sin una sola regla de estilo adicional.
 
+### Las listas: cuatro estados y páginas
+
+Cada lista pasa por cuatro estados y los cuatro están dibujados: **cargando**
+con un esqueleto que tiene la forma de las fichas que vienen, **error** con el
+botón Reintentar, **vacío** —y uno distinto cuando el vacío lo causó un
+filtro— y la lista. Un círculo girando no dice qué va a aparecer ni reserva el
+sitio; el esqueleto hace las dos cosas, así la pantalla no salta cuando entran
+los datos de verdad.
+
+El historial de movimientos se filtra por tipo y por producto, los dos a la
+vez si hace falta.
+
+La API responde `{ data, meta }` en toda lista, y el `meta` dice el total, la
+página, el tamaño y cuántas páginas son. `MetaPagina` lo lee y el repositorio
+recorre las páginas siguiendo `totalPages` hasta traerlas todas, de 50 en 50.
+Antes pedía `limit: 100` y se conformaba: con el producto 101 la aplicación
+habría mostrado 100 sin avisar de nada.
+
+Las trae todas de golpe, y no una página a demanda, porque el buscador, el
+filtro por estado de stock y el conteo de productos por categoría trabajan
+sobre el catálogo entero. Con un catálogo de miles de productos el paso
+siguiente sería mover esos tres al servidor y pedir las páginas según se
+desplaza la lista.
+
 ## Verificación
 
 ```bash
 flutter analyze   # No issues found!
-flutter test      # 50 pruebas
+flutter test      # 57 pruebas
 ```
 
 Las pruebas no necesitan red. Las de la regla del inventario corren contra el

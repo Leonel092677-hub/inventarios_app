@@ -4,6 +4,7 @@ import '../api/api_cliente.dart';
 import '../models/categoria.dart';
 import '../models/enums.dart';
 import '../models/movimiento.dart';
+import '../models/pagina.dart';
 import '../models/producto.dart';
 import 'inventario_repository.dart';
 
@@ -25,6 +26,10 @@ class RepositorioApi implements InventarioRepository {
   List<Categoria> _ultimasCategorias = const [];
   List<Producto> _ultimosProductos = const [];
   List<Movimiento> _ultimosMovimientos = const [];
+
+  /// El `meta` de la última lectura del catálogo: cuántos productos dice
+  /// la API que hay y en cuántas páginas vinieron.
+  MetaPagina metaProductos = MetaPagina.vacia;
 
   /// Lo que pide el boton Reintentar: volver a traerlo todo.
   @override
@@ -132,8 +137,41 @@ class RepositorioApi implements InventarioRepository {
     await Future.wait([_refrescarMovimientos(), _refrescarProductos()]);
   }
 
+  /// Lo que se le pide a la API por vez. No es una garantía: la API
+  /// tiene su propio tope y lo dice en el `meta`.
+  static const _porPagina = 50;
+
+  /// Recorre las páginas de una lista siguiendo el `meta` que devuelve la
+  /// API, en vez de pedir un número grande y cruzar los dedos. Antes esto
+  /// era `limit: 100`: con el producto 101 la aplicación habría empezado
+  /// a mentir sin avisar.
+  Future<Pagina<Map<String, dynamic>>> _todasLasPaginas(String ruta) async {
+    final filas = <Map<String, dynamic>>[];
+    var numero = 1;
+    var meta = MetaPagina.vacia;
+
+    while (true) {
+      final pagina = await _api.paginar(
+        ruta,
+        consulta: {'page': numero, 'limit': _porPagina},
+      );
+
+      filas.addAll(pagina.elementos);
+      meta = pagina.meta;
+
+      // El tope de 200 vueltas es un seguro: si el `meta` viniera mal,
+      // esto se detiene en vez de pedir páginas para siempre.
+      if (pagina.elementos.isEmpty || numero >= meta.paginas || numero >= 200) {
+        break;
+      }
+      numero++;
+    }
+
+    return Pagina(elementos: filas, meta: meta);
+  }
+
   Future<void> _refrescarCategorias() async {
-    final filas = await _api.listar('/categorias', consulta: {'limit': 100});
+    final filas = (await _todasLasPaginas('/categorias')).elementos;
     _ultimasCategorias = filas
         .map((f) => Categoria(
               id: '${f['id']}',
@@ -145,13 +183,14 @@ class RepositorioApi implements InventarioRepository {
   }
 
   Future<void> _refrescarProductos() async {
-    final filas = await _api.listar('/productos', consulta: {'limit': 100});
-    _ultimosProductos = filas.map(_aProducto).toList();
+    final pagina = await _todasLasPaginas('/productos');
+    _ultimosProductos = pagina.elementos.map(_aProducto).toList();
+    metaProductos = pagina.meta;
     _productos.add(_ultimosProductos);
   }
 
   Future<void> _refrescarMovimientos() async {
-    final filas = await _api.listar('/movimientos', consulta: {'limit': 100});
+    final filas = (await _todasLasPaginas('/movimientos')).elementos;
     _ultimosMovimientos = filas.map(_aMovimiento).toList();
     _movimientos.add(_ultimosMovimientos);
   }

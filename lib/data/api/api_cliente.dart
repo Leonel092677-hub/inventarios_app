@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 
+import '../models/pagina.dart';
 import '../models/usuario.dart';
 import 'almacen_sesion.dart';
 
@@ -132,17 +133,35 @@ class ApiCliente {
     await _almacen?.borrar();
   }
 
-  Future<List<Map<String, dynamic>>> listar(
+  /// Todas las listas de la API vienen como { data, meta }. Esto
+  /// devuelve las dos partes: el `meta` es lo que dice cuantas paginas
+  /// faltan por pedir.
+  Future<Pagina<Map<String, dynamic>>> paginar(
     String ruta, {
     Map<String, dynamic>? consulta,
   }) async {
     final cuerpo = await _pedir<Map<String, dynamic>>(
       () => _dio.get<Map<String, dynamic>>(ruta, queryParameters: consulta),
     );
-    // Todas las listas de la API vienen como { data, meta }.
-    return (cuerpo['data'] as List<dynamic>? ?? const [])
+
+    final filas = (cuerpo['data'] as List<dynamic>? ?? const [])
         .cast<Map<String, dynamic>>();
+
+    return Pagina(
+      elementos: filas,
+      meta: MetaPagina.desdeApi(
+        cuerpo['meta'] as Map<String, dynamic>?,
+        filas: filas.length,
+      ),
+    );
   }
+
+  /// Cuando solo interesan los datos de una pagina suelta.
+  Future<List<Map<String, dynamic>>> listar(
+    String ruta, {
+    Map<String, dynamic>? consulta,
+  }) async =>
+      (await paginar(ruta, consulta: consulta)).elementos;
 
   Future<Map<String, dynamic>> crear(
     String ruta,
