@@ -108,11 +108,11 @@ lib/
   core/router/        go_router con StatefulShellRoute
   core/utils/         formatos, puntos de quiebre, normalización de texto
   data/models/        Producto, Movimiento, Categoria, Usuario, enumerados
-  data/api/           cliente Dio: dirección base, token y traducción de errores
+  data/api/           cliente Dio, almacén cifrado del token y errores
   data/repositorios/  la interfaz y sus dos implementaciones
   estado/             los providers
   ui/                 atoms · molecules · organisms · templates · pages
-test/                 40 pruebas
+test/                 50 pruebas
 ```
 
 ### Una interfaz, dos implementaciones
@@ -130,7 +130,7 @@ pantalla ni un provider.
 | `TemaProvider` | Interfaz: modo claro u oscuro y densidad de la lista |
 | `ProductosProvider` | Productos: lista, filtros, búsqueda y totales |
 | `MovimientosProvider` | Movimientos: lista, filtros y estado del envío |
-| `SesionProvider` | Acceso, registro, rol del usuario y cierre de sesión |
+| `SesionProvider` | Acceso, registro, rol del usuario, restaurar la sesión al abrir y cierre de sesión |
 
 ### Maquetación
 
@@ -154,7 +154,7 @@ eso el modo oscuro funciona sin una sola regla de estilo adicional.
 
 ```bash
 flutter analyze   # No issues found!
-flutter test      # 40 pruebas
+flutter test      # 50 pruebas
 ```
 
 Las pruebas no necesitan red. Las de la regla del inventario corren contra el
@@ -164,9 +164,27 @@ apagada.
 
 ## Seguridad
 
-El token se guarda en el almacenamiento seguro del dispositivo, no en
-preferencias en claro, y al caducar la sesión la aplicación vuelve a la
-pantalla de acceso. La dirección de la API se pasa como variable de
-compilación: no hay ninguna dirección ni credencial escrita en el código ni
-en el historial del repositorio. El APK se firma con la clave de depuración,
-así que tampoco hay un archivo de firma versionado.
+El token se guarda con `flutter_secure_storage`, que usa lo que cada sistema
+tiene para guardar secretos: `EncryptedSharedPreferences` en Android,
+Keychain en iOS y macOS, el administrador de credenciales en Windows y
+WebCrypto en el navegador. Nunca en un archivo de texto ni en
+`SharedPreferences` a secas, que se leen con cualquier explorador de archivos
+en un teléfono con root.
+
+De ahí salen otras dos cosas. Al abrir la aplicación, `SesionProvider.restaurar()`
+levanta el token guardado y entra directo al inventario, sin volver a pedir la
+clave; no le pregunta a la API si el token sigue sirviendo, porque la primera
+petición ya lo dirá. Y si esa petición responde `401`, el cliente borra el
+token del almacén y avisa al router, que manda al acceso sin esperar a que el
+usuario toque nada.
+
+Las rutas están cerradas con el `redirect` de `go_router`, no solo
+escondiendo botones. Escribir `/productos` a mano en la barra del navegador
+sin haber entrado devuelve al acceso, y al revés: con la sesión abierta, el
+acceso devuelve al inventario. La regla vive en `rutaSegura()`, una función
+suelta que las pruebas comprueban caso por caso.
+
+La dirección de la API se pasa como variable de compilación: no hay
+ninguna dirección ni credencial escrita en el código ni en el historial del
+repositorio. El APK se firma con la clave de depuración, así que tampoco
+hay un archivo de firma versionado.

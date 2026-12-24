@@ -21,7 +21,7 @@ class App extends StatefulWidget {
 }
 
 class _AppState extends State<App> {
-  final _router = crearRouter();
+  late final _router = crearRouter(widget.sesion);
 
   @override
   Widget build(BuildContext context) {
