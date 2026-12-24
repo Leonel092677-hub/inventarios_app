@@ -10,6 +10,7 @@ import '../../estado/productos_provider.dart';
 import '../../estado/sesion_provider.dart';
 import '../../estado/tema_provider.dart';
 import '../molecules/search_field.dart';
+import '../molecules/esqueleto_carga.dart';
 import '../organisms/estado_view.dart';
 import '../organisms/producto_card.dart';
 import '../templates/lista_template.dart';
@@ -136,11 +137,12 @@ class InventarioPage extends StatelessWidget {
           const SizedBox(height: Spacing.md),
           Expanded(
             child: switch ((productos.cargando, productos.error, lista.isEmpty)) {
-              (true, _, _) => const Center(child: CircularProgressIndicator()),
+              (true, _, _) => const EsqueletoLista(),
               (_, final String e, _) => EstadoView.error(
                   titulo: 'No pudimos cargar los datos',
                   detalle: 'Revisa tu conexión o espera un minuto: el '
                       'servidor puede estar despertando.\n$e',
+                  reintentar: productos.recargar,
                 ),
               // Vacío por un filtro no es lo mismo que vacío de verdad.
               (_, _, true) when productos.hayFiltros => EstadoView.vacio(

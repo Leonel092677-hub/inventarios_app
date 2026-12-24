@@ -96,6 +96,21 @@ class ProductosProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// La vuelve a pedir el botón «Reintentar» del estado de error.
+  Future<void> recargar() async {
+    _cargando = true;
+    _error = null;
+    notifyListeners();
+    try {
+      await _repo.recargar();
+    } catch (_) {
+      _error = 'No pudimos cargar el inventario.';
+    } finally {
+      _cargando = false;
+      notifyListeners();
+    }
+  }
+
   void filtrar(EstadoStock? estado) {
     _filtro = _filtro == estado ? null : estado;
     notifyListeners();

@@ -11,6 +11,10 @@ abstract interface class InventarioRepository {
   Stream<List<Movimiento>> movimientos();
   Stream<List<Movimiento>> movimientosDe(String productoId);
 
+  /// Vuelve a pedir todo. Es lo que usa el botón «Reintentar» de las
+  /// listas cuando la primera carga se cayó.
+  Future<void> recargar();
+
   /// Crea si el id viene vacío; si no, actualiza.
   Future<void> guardarCategoria(Categoria categoria);
 

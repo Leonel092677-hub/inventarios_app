@@ -26,6 +26,10 @@ class RepositorioApi implements InventarioRepository {
   List<Producto> _ultimosProductos = const [];
   List<Movimiento> _ultimosMovimientos = const [];
 
+  /// Lo que pide el boton Reintentar: volver a traerlo todo.
+  @override
+  Future<void> recargar() => cargar();
+
   /// Primera carga, después de iniciar sesión.
   Future<void> cargar() async {
     await Future.wait([

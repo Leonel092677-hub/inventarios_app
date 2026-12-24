@@ -10,6 +10,10 @@ import 'inventario_repository.dart';
 /// Implementación en memoria. Reproduce exactamente la misma regla
 /// transaccional que la versión de Firestore, para poder probarla sin red.
 class RepositorioMemoria implements InventarioRepository {
+  /// Los datos ya están en memoria: no hay nada que volver a pedir.
+  @override
+  Future<void> recargar() async {}
+
   RepositorioMemoria() {
     _categorias = [...categoriasDemo];
     _productos = [...productosDemo];
